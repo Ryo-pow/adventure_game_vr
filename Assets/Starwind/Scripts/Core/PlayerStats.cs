@@ -8,6 +8,9 @@ namespace StarwindVR
         // index = レベル。そのレベルになるのに必要な累計経験値
         static readonly int[] ExpTable = { 0, 0, 12, 34, 70, 125, 200, 300, 430, 600, 820, 1120, 1500, 1960, 2520, 3200 };
 
+        /// <summary>そのレベルになったばかりの 経験値</summary>
+        public static int ExpFor(int level) => ExpTable[Mathf.Clamp(level, 1, ExpTable.Length - 1)];
+
         public static readonly string[] WeaponNames = { "どうのつるぎ", "はがねのつるぎ", "ぎんのつるぎ", "星風の剣" };
         static readonly int[] WeaponAtk = { 0, 8, 16, 26 };
         public static readonly string[] ShieldNames = { "きのたて", "てつのたて" };

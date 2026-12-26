@@ -13,6 +13,7 @@ namespace StarwindVR.EditorTools
     ///  2. マテリアルだけ作成
     ///  3. シーンだけ作成
     ///  4. コードで作ったモデルを Prefab / メッシュアセットとして書き出す
+    ///  章をためす：えらんだ章の はじめから再生できるように、セーブデータを置きかえる
     /// </summary>
     public static class StarwindSetup
     {
@@ -343,7 +344,48 @@ namespace StarwindVR.EditorTools
             return asset;
         }
 
-        [MenuItem("Starwind/セーブデータを消去", priority = 40)]
+        // =====================================================================
+        // 章をためす（えらんだあと 再生して「つづきから」）
+        // =====================================================================
+
+        const string TryMenu = "Starwind/章をためす/";
+
+        [MenuItem(TryMenu + "第1章　はじまりの 剣", priority = 30)] static void Try1() => TryChapter(1);
+        [MenuItem(TryMenu + "第2章　もふもふ そうげんの なぞ", priority = 31)] static void Try2() => TryChapter(2);
+        [MenuItem(TryMenu + "第3章　かげの森の きょじん", priority = 32)] static void Try3() => TryChapter(3);
+        [MenuItem(TryMenu + "第4章　めざめた 石の ばんにん", priority = 33)] static void Try4() => TryChapter(4);
+        [MenuItem(TryMenu + "第5章　ふういんの 竜", priority = 34)] static void Try5() => TryChapter(5);
+        [MenuItem(TryMenu + "第6章　きえた うたびと", priority = 35)] static void Try6() => TryChapter(6);
+        [MenuItem(TryMenu + "第7章　うばわれた 太陽", priority = 36)] static void Try7() => TryChapter(7);
+        [MenuItem(TryMenu + "最終章　とこよの おう", priority = 37)] static void Try8() => TryChapter(8);
+
+        /// <summary>その章に ちょうどよい強さで、章の はじまりのセーブデータを作る。</summary>
+        public static void TryChapter(int number)
+        {
+            var c = Chapters.Get(number);
+            if (Application.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Starwind", "再生を止めてから えらんでください。", "OK");
+                return;
+            }
+            int level = Mathf.Max(1, c.level);
+            if (!EditorUtility.DisplayDialog("Starwind", $"いまのセーブデータを、{c.FullName} の はじめ（レベル{level}）に 置きかえます。", "置きかえる", "やめる")) return;
+            SaveSystem.Write(new SaveData
+            {
+                level = level,
+                exp = PlayerStats.ExpFor(level),
+                gold = 40 * number,
+                potions = 5,
+                weaponTier = number >= 8 ? 3 : number >= 5 ? 2 : 0,
+                shieldTier = number >= 4 ? 1 : 0,
+                step = (int)c.first,
+                opened = Chapters.All.Length, // ゲームの中の「章を えらぶ」でも、すべての章を えらべるようにする
+                startLevel = level,
+            });
+            Debug.Log($"[Starwind] {c.FullName} から遊べます。再生して「つづきから」を えらんでください。");
+        }
+
+        [MenuItem("Starwind/セーブデータを消去", priority = 50)]
         public static void DeleteSave()
         {
             SaveSystem.Delete();

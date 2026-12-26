@@ -4,9 +4,10 @@ using UnityEngine;
 namespace StarwindVR
 {
     /// <summary>
-    /// ゲーム全体の進行：起動時の組み立て、会話、戦闘結果、レベルアップ、やられたときの復活、エンディング。
+    /// ゲーム全体の進行：起動時の組み立て、会話、戦闘結果、レベルアップ、やられたときの復活、ラスボス戦。
+    /// タイトルと 章の切りかわりは ChapterFlow.cs。
     /// </summary>
-    public class GameManager : MonoBehaviour
+    public partial class GameManager : MonoBehaviour
     {
         public int ChestMask;
         public bool PlayerDown { get; private set; }
@@ -58,7 +59,7 @@ namespace StarwindVR
             Game.Toast = QuestToast.Create();
 
             world.BuildActors();
-            StartCoroutine(Intro(save != null));
+            StartCoroutine(RunScene(TitleScene(save != null)));
         }
 
         /// <summary>テンプレートのシーンに最初からあるカメラやライトを消す。</summary>
@@ -68,34 +69,6 @@ namespace StarwindVR
                 Destroy(cam.gameObject);
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
                 if (l.type == LightType.Directional) Destroy(l.gameObject);
-        }
-
-        IEnumerator Intro(bool loaded)
-        {
-            bool prologue = !Game.Quest.HasSword;
-            if (prologue)
-            {
-                busy = true; // 声が語り終わるまで動けない
-                Game.Rig.InputLocked = true;
-            }
-            Game.Fx.SetBlack(1f);
-            yield return new WaitForSeconds(0.6f);
-            StartCoroutine(Game.Fx.Fade(0f, 2f));
-            TitleCard.Show("星風の勇者\n<size=46>～ Starwind Quest VR ～</size>", 5f);
-            yield return new WaitForSeconds(5.2f);
-            if (prologue)
-            {
-                busy = false;
-                PlayScene(Story.Prologue());
-                Game.Toast.Begin(true);
-            }
-            else if (loaded)
-            {
-                Game.Msg.Log("ぼうけんの きろくを よみこんだ。 おかえりなさい、 勇者よ。");
-                Game.Toast.Begin(true); // つづきから：章と もくてきを 思い出せるように
-                yield return new WaitForSeconds(8f);
-                Game.Guide.Talk($"おかえり！ まよったら {(Game.Rig.XRActive ? "Bボタン" : "Xキー")}で ぼくに きいてね！", 5f);
-            }
         }
 
         /// <summary>物語の進みぐあいに合わせて、剣と盾を持たせる。</summary>
@@ -108,6 +81,7 @@ namespace StarwindVR
         void Update()
         {
             if (Game.Rig == null) return;
+            if (!Reading) Game.Quest.Record.seconds += Time.deltaTime;
             UpdateInteraction();
             UpdateZones();
             Game.World.UpdateAtmosphere(Game.Rig.Head.position, Time.deltaTime);
@@ -185,8 +159,14 @@ namespace StarwindVR
 
         void UpdateZones()
         {
+            if (Reading) // タイトルや 章のページ
+            {
+                Game.Audio.PlayMusic(Time.time < hush ? null : "story");
+                return;
+            }
             var rig = Game.Rig;
             Vector3 head = rig.Head.position;
+            Game.Quest.NoticePassing(head);
             float r = Game.Flat(head).magnitude;
             float lairDist = Game.FlatDistance(head, World.LairCenter);
 
@@ -354,6 +334,7 @@ namespace StarwindVR
         public void OnEnemyDefeated(Enemy e)
         {
             if (e.Def.kind == EnemyKind.NightKing) return; // まだ おわっていない
+            Game.Quest.Record.beaten++;
             bool gentle = e.Def.Gentle;
             Game.Msg.Log(e.Def.tier == MonsterTier.Cute ? $"{e.Def.name}は まんぞくして おうちへ かえっていった！"
                 : gentle ? $"{e.Def.name}は あわてて おうちへ にげていった！" : $"{e.Def.name}を たおした！");
@@ -377,7 +358,8 @@ namespace StarwindVR
             yield return new WaitForSeconds(3f);
             Game.Audio.Play("fanfare");
             Effects.Burst(World.Ground(p.x, p.z) + Vector3.up * 1.2f, OrbPickup.OrbColor(forest), 1.6f, 0.5f);
-            OrbPickup.Create(Game.World.transform, World.Ground(p.x, p.z), forest);
+            OrbPickup.Create(Game.World.Stage, World.Ground(p.x, p.z), forest);
+            Game.Quest.BossFell(p);
             Game.Msg.Log(forest ? "森のオーブが あらわれた！" : "岩のオーブが あらわれた！");
         }
 
@@ -388,7 +370,8 @@ namespace StarwindVR
             yield return new WaitForSeconds(3f);
             Game.Audio.Play("fanfare");
             Effects.Burst(World.Ground(p.x, p.z) + Vector3.up * 1.2f, ModelFactory.KeyColor(moon), 1.6f, 0.5f);
-            KeyPickup.Create(Game.World.transform, World.Ground(p.x, p.z), moon);
+            KeyPickup.Create(Game.World.Stage, World.Ground(p.x, p.z), moon);
+            Game.Quest.BossFell(p);
             Game.Msg.Log(moon ? "月のカギが あらわれた！" : "太陽のカギが あらわれた！");
         }
 
@@ -433,7 +416,7 @@ namespace StarwindVR
         }
 
         // =====================================================================
-        // 夜の章
+        // 夜のはじまりと、最後の戦い
         // =====================================================================
 
         /// <summary>クリスタルを手にした瞬間、常夜の王が現れて 世界が夜になる。</summary>
@@ -457,14 +440,13 @@ namespace StarwindVR
 
             Effects.Burst(pickup.transform.position, new Color(0.55f, 0.35f, 1f), 2f, 0.5f);
             Destroy(pickup.gameObject);
-            Game.Quest.Advance(QuestStep.Keys); // ここから空が夜に変わっていく
+            Game.World.NightComing = true; // ここから空が夜に変わっていく
             Game.Audio.Play("warp");
             Effects.Burst(p + Vector3.up * 1.7f, new Color(0.55f, 0.35f, 1f), 6f, 0.6f);
             Destroy(king);
-            Game.World.SpawnKeepers();
             yield return new WaitForSeconds(2.5f);
             yield return Story.NightFell();
-            SaveSystem.Save();
+            yield return FinishChapter();
         }
 
         /// <summary>夜の門をくぐって、星のはざまへ。</summary>
@@ -529,32 +511,7 @@ namespace StarwindVR
             yield return new WaitForSeconds(6f);
             Game.Audio.Play("fanfare");
             yield return Story.LightReturns();
-            yield return Game.Fx.Fade(1f, 2.5f);
-            Game.World.LeaveFinalBattle();
-            Game.World.CloseNightGate();
-
-            Game.Quest.Advance(QuestStep.Done);
-            SaveSystem.Save();
-            Game.World.PlaceVillageCrystal();
-            Game.World.GatherVillagers();
-            Game.Rig.TeleportTo(Game.World.ElderFront, 0f);
-            yield return new WaitForSeconds(1f);
-            yield return Game.Fx.Fade(0f, 2f); // ゆっくり 朝がくる
-
-            yield return Story.VillageThanks();
-            Game.Msg.EndDialogue();
-            Game.Audio.Play("levelup");
-            TitleCard.Show("～ THE END ～\n<size=50>そして あなたは 伝説に なった</size>", 7f);
-            for (int i = 0; i < 14; i++) // 花吹雪
-            {
-                Vector3 p = Game.Rig.Head.position + new Vector3(Random.Range(-3f, 3f), Random.Range(-0.3f, 1f), Random.Range(0.5f, 4f));
-                Effects.Sparkle(p, i % 2 == 0 ? new Color(1f, 0.85f, 0.35f) : new Color(0.55f, 0.85f, 1f), 6, 0.5f);
-                yield return new WaitForSeconds(0.5f);
-            }
-            yield return Game.Fx.Fade(1f, 1f);
-            Game.World.ReturnVillagers();
-            yield return Game.Fx.Fade(0f, 1f);
-            yield return Game.Msg.Say("（このあとも じゆうに ぼうけんを つづけられます）");
+            yield return FinishChapter(); // 最終章の おわり → エピローグ
         }
     }
 }

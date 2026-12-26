@@ -84,6 +84,32 @@ namespace StarwindVR
             return (RectTransform)inner.transform;
         }
 
+        /// <summary>はじめから用意されている「UI」レイヤー。暗転中は この レイヤーだけを描く。</summary>
+        public const int UILayer = 5;
+
+        public static void SetLayer(GameObject root)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = UILayer;
+        }
+
+        static Material onTop;
+
+        /// <summary>
+        /// 暗転した画面（ScreenFX、順番 1000）よりも手前に、どんな物にも かくれずに描く。
+        /// 手に持った剣や盾の形に、文字が欠けないようにするため。
+        /// </summary>
+        public static void DrawOnTop(Canvas c)
+        {
+            c.sortingOrder = 1001;
+            if (onTop == null)
+            {
+                onTop = new Material(Graphic.defaultGraphicMaterial) { name = "StarwindUIOnTop" };
+                onTop.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+            }
+            foreach (var g in c.GetComponentsInChildren<Graphic>(true)) g.material = onTop;
+            SetLayer(c.gameObject);
+        }
+
         /// <summary>
         /// 頭についてくる表示を、なめらかに動かす。k = 1 なら すぐに合わせる。
         /// 歩いたり ワープしたりしても 顔に近づかないよう、プレイヤーの台座（リグ）を基準に追いかける。

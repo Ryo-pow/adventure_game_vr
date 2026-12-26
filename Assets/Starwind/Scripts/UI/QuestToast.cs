@@ -6,7 +6,7 @@ namespace StarwindVR
 {
     /// <summary>
     /// 目の上のほうに しばらく出る お知らせ。
-    ///  ・物語が進んだとき：章の名前と「つぎの もくてき」、行き先のひとこと
+    ///  ・章の中の段階が進んだとき：章の名前と「つぎの もくてき」、行き先のひとこと
     ///  ・新しい場所に入ったとき：場所の名前と、そこが どんなところか
     /// 会話やタイトル表示の間は待って、終わってから出す。
     /// </summary>
@@ -40,8 +40,7 @@ namespace StarwindVR
         Text small, main, sub;
         Image bar;
         float t, life, nextArea;
-        QuestStep step;
-        int stage;
+        int beat;
         Area current;
         bool ready, showQuest;
         Vector3 local;
@@ -62,8 +61,7 @@ namespace StarwindVR
             q.main.fontStyle = FontStyle.Bold;
             q.sub = UIFactory.Text(inner, "", 34, new Color(0.86f, 0.9f, 1f), TextAnchor.MiddleCenter, Vector2.zero, new Vector2(1f, 0.34f), new Vector2(20f, 8f), new Vector2(-20f, 0f));
             q.panel.SetActive(false);
-            q.step = Game.Quest.Step;
-            q.stage = Game.Quest.Stage;
+            q.beat = Game.Quest.BeatKey;
             q.SetupAreas();
             Game.Quest.Changed += q.OnQuest;
             return q;
@@ -74,30 +72,28 @@ namespace StarwindVR
             if (Game.Quest != null) Game.Quest.Changed -= OnQuest;
         }
 
-        /// <summary>タイトルが消えて 動けるようになってから、お知らせを始める。</summary>
+        /// <summary>章が始まって 動けるようになってから、お知らせを始める。</summary>
         public void Begin(bool announce)
         {
             ready = true;
             nextArea = Time.time + 1f;
-            if (announce) Announce(true);
+            beat = Game.Quest.BeatKey;
+            if (announce) Announce();
         }
 
         void OnQuest()
         {
-            var q = Game.Quest;
-            if (q.Stage == stage) return;
-            bool chapter = q.Step != step;
-            stage = q.Stage;
-            step = q.Step;
-            Announce(chapter);
+            if (Game.Quest.BeatKey == beat) return;
+            beat = Game.Quest.BeatKey;
+            Announce();
         }
 
-        /// <summary>いまの章と もくてきを 知らせる。</summary>
-        void Announce(bool chapter)
+        /// <summary>いまの章と、その中の いまの段階を 知らせる。</summary>
+        void Announce()
         {
             var q = Game.Quest;
             queue.RemoveAll(c => c.quest); // 古い もくてきは もう出さない
-            queue.Insert(0, new Card { small = chapter ? q.Chapter : "つぎの もくてき", main = q.Objective, sub = q.Hint, color = ModelFactory.H("FFD23E"), seconds = 7f, quest = true });
+            queue.Insert(0, new Card { small = q.Chapter.FullName + (q.Finished ? "" : $"　（{q.Progress}）"), main = q.Objective, sub = q.Hint, color = ModelFactory.H("FFD23E"), seconds = 7f, quest = true });
         }
 
         // =====================================================================
@@ -110,16 +106,16 @@ namespace StarwindVR
                 areas.Add(new Area { center = c, radius = r, place = place, name = name, state = state, level = level, danger = danger, again = -1f });
 
             // せまい場所を先に
-            Add(World.FarmPos + new Vector3(-6f, 0f, 0f), 10f, Place.Field, "ハンスの はたけ", q => q.Step < QuestStep.Orbs ? "いたずらモンスターに あらされている" : "やさいが みのっている");
-            Add(World.OrchardPos, 9f, Place.Field, "りんごの おか", q => q.Step < QuestStep.Orbs ? "いたずらモンスターが あつまっている" : "あまい かおりの する おか");
+            Add(World.FarmPos + new Vector3(-6f, 0f, 0f), 10f, Place.Field, "ハンスの はたけ", q => q.Step < QuestStep.Ogre ? "いたずらモンスターに あらされている" : "やさいが みのっている");
+            Add(World.OrchardPos, 9f, Place.Field, "りんごの おか", q => q.Step < QuestStep.Ogre ? "いたずらモンスターが あつまっている" : "あまい かおりの する おか");
             Add(World.ForestCampPos, 7f, Place.Village, "きこりの キャンプ", q => "モンスターの こない ばしょ。 たきびで やすめる");
             Add(World.RuinsCampPos, 7f, Place.Village, "学者の キャンプ", q => "モンスターの こない ばしょ。 たきびで やすめる");
             Add(World.OutpostPos, 7f, Place.Village, "北の とりで", q => "竜を 見はる 騎士の とりで。 たきびで やすめる");
-            Add(World.ForestCenter, 18f, Place.Forest, "かげの森の おく", q => q.ForestOrb ? "しずけさが もどった 森" : "ヒトツメオーガの なわばり", 3, q => !q.ForestOrb);
-            Add(World.RuinsCenter, 18f, Place.Ruins, "わすれられた遺跡", q => q.StoneOrb ? "千年の ねむりに ついた みやこ" : "うごきだした いわゴーレムの ひろば", 3, q => !q.StoneOrb);
-            Add(World.MoonCenter, 19f, Place.Moon, "月の谷", q => q.Night && !q.MoonKey ? "よるぐもの女王の 巣" : "月の石が しずかに ひかる 谷", 9, q => q.Night && !q.MoonKey);
-            Add(World.SunCenter, 19f, Place.Sun, "太陽の神殿", q => q.Night && !q.SunKey ? "まどうしゼルグに のっとられた 神殿" : "おおきな 日時計の 神殿", 9, q => q.Night && !q.SunKey);
-            Add(World.LairCenter, 25f, Place.Lair, "竜の すみか", q => !q.LairOpen ? "むらさきの けっかいに とざされている" : q.Step == QuestStep.Drake ? "エンバードレイクが まちうける" : q.Step == QuestStep.King ? "夜の門が ひらいている" : "竜の いなくなった しずかな ばしょ", 6, q => q.Step == QuestStep.Drake);
+            Add(World.ForestCenter, 18f, Place.Forest, "かげの森の おく", q => q.Step < QuestStep.Ogre ? "森の ぬしが すむという ひろば" : q.Step == QuestStep.Ogre ? "ヒトツメオーガの なわばり" : "しずけさが もどった 森", Chapters.Get(3).level, q => q.Step == QuestStep.Ogre);
+            Add(World.RuinsCenter, 18f, Place.Ruins, "わすれられた遺跡", q => q.Step < QuestStep.Golem ? "石像の ねむる 千年まえの みやこ" : q.Step == QuestStep.Golem ? "うごきだした いわゴーレムの ひろば" : "また ねむりに ついた みやこ", Chapters.Get(4).level, q => q.Step == QuestStep.Golem);
+            Add(World.MoonCenter, 19f, Place.Moon, "月の谷", q => q.Step == QuestStep.Spider ? "よるぐもの女王の 巣" : "月の石が しずかに ひかる 谷", Chapters.Get(6).level, q => q.Step == QuestStep.Spider);
+            Add(World.SunCenter, 19f, Place.Sun, "太陽の神殿", q => q.Step == QuestStep.Sorcerer ? "まどうしゼルグに のっとられた 神殿" : q.Night && !q.SunKey ? "かがりびが きえて、 なにも みえない……" : "おおきな 日時計の 神殿", Chapters.Get(7).level, q => q.Step == QuestStep.Sorcerer);
+            Add(World.LairCenter, 25f, Place.Lair, "竜の すみか", q => !q.LairOpen ? "むらさきの けっかいに とざされている" : q.Step == QuestStep.Drake ? "エンバードレイクが まちうける" : q.Step == QuestStep.King ? "夜の門が ひらいている" : "竜の いなくなった しずかな ばしょ", Chapters.Get(5).level, q => q.Step == QuestStep.Drake);
             Add(new Vector3(44f, 0f, -6f), 9f, Place.None, "ゴブリンの かくれが", q => "村から ぬすまれた 荷物が つまれている", 2, q => true);
             Add(new Vector3(-42f, 0f, -7f), 9f, Place.None, "ゴブリンの かくれが", q => "村から ぬすまれた 荷物が つまれている", 2, q => true);
             Add(new Vector3(-70f, 0f, -20f), 11f, Place.None, "ふるい 戦場", q => "ほねの 剣士が いまも さまよう", 4, q => true);

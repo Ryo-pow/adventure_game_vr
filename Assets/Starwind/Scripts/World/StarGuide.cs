@@ -63,6 +63,19 @@ namespace StarwindVR
             twirl = 1f;
         }
 
+        /// <summary>章が変わったとき：剣をぬく前なら いなくなり、ぬいたあとなら となりに来る。</summary>
+        public void Sync()
+        {
+            here = Game.Quest.HasSword;
+            fox.gameObject.SetActive(here);
+            if (!here) arrow.gameObject.SetActive(false);
+            bubble.SetActive(false);
+            bubbleUntil = 0f;
+            idleTime = lostTime = 0f;
+            lastCute = Game.Quest.CuteCount;
+            snap = true;
+        }
+
         /// <summary>会話の 1 行ごとに呼ばれる。ミルのセリフなら 前に出てくる。</summary>
         public void OnLine(string text)
         {

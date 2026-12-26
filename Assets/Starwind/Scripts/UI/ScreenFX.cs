@@ -8,6 +8,7 @@ namespace StarwindVR
     public class ScreenFX : MonoBehaviour
     {
         Image fade, flash;
+        Camera cam;
         float flashT, flashDur;
         Color flashColor;
 
@@ -22,12 +23,16 @@ namespace StarwindVR
             var fx = go.AddComponent<ScreenFX>();
             fx.flash = UIFactory.Image(go.transform, Color.clear, Vector2.zero, Vector2.one, new Vector2(-200, -200), new Vector2(200, 200));
             fx.fade = UIFactory.Image(go.transform, new Color(0, 0, 0, 0), Vector2.zero, Vector2.one, new Vector2(-200, -200), new Vector2(200, 200));
+            fx.cam = cam;
+            UIFactory.SetLayer(go);
             return fx;
         }
 
         public void SetBlack(float alpha)
         {
             fade.color = new Color(0f, 0f, 0f, alpha);
+            // まっくらな間は 世界を描かない（章のページが 剣や手の形に欠けず、描画も軽い）
+            cam.cullingMask = alpha >= 1f ? 1 << UIFactory.UILayer : ~0;
         }
 
         public IEnumerator Fade(float to, float duration)

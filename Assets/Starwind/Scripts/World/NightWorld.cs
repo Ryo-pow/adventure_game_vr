@@ -4,7 +4,7 @@ using UnityEngine;
 namespace StarwindVR
 {
     /// <summary>
-    /// 物語の後半（常夜の章）の場所：
+    /// 物語の後半（第6章～最終章）の場所：
     ///  ・月の谷（北東）… よるぐもの女王　・太陽の神殿（北西）… まどうしゼルグ
     ///  ・夜の門（竜のすみかに開く）→ 星のはざま（世界の外に浮かぶ足場）… 常夜の王
     /// </summary>
@@ -31,7 +31,6 @@ namespace StarwindVR
         public bool ReachedEmperor { get; private set; }
 
         float night;
-        NightGate gate;
         GameObject finalArena;
 
         public Vector3 GateFront => Ground(GatePos.x, GatePos.z - 5f);
@@ -162,30 +161,13 @@ namespace StarwindVR
 
         // --- 夜の章のボスたち ---
 
-        public void SpawnKeepers()
-        {
-            if (!Game.Quest.MoonKey && Spider == null) Spider = SpawnKeeper(EnemyKind.SpiderQueen, MoonCenter + new Vector3(4f, 0f, 2f), MoonCenter);
-            if (!Game.Quest.SunKey && Sorcerer == null) Sorcerer = SpawnKeeper(EnemyKind.Sorcerer, SunCenter + new Vector3(-4f, 0f, 3f), SunCenter);
-        }
-
         BossEnemy SpawnKeeper(EnemyKind kind, Vector3 pos, Vector3 center)
         {
             var b = (BossEnemy)Enemy.Spawn(kind, Ground(pos.x, pos.z), null);
-            b.transform.SetParent(actorsRoot, true);
+            b.transform.SetParent(Stage, true);
             b.transform.rotation = Quaternion.Euler(0f, kind == EnemyKind.SpiderQueen ? -115f : 115f, 0f); // 入口のほうを向く
             b.SetArena(Ground(center.x, center.z), ArenaRadius);
             return b;
-        }
-
-        public void OpenNightGate()
-        {
-            if (gate == null) gate = NightGate.Create(actorsRoot, Ground(GatePos.x, GatePos.z));
-        }
-
-        public void CloseNightGate()
-        {
-            if (gate != null) Destroy(gate.gameObject);
-            gate = null;
         }
 
         // --- 星のはざま ---
@@ -202,9 +184,10 @@ namespace StarwindVR
             if (King != null) Destroy(King.gameObject);
             if (kind == EnemyKind.NightEmperor) ReachedEmperor = true;
             King = (BossEnemy)Enemy.Spawn(kind, FinalCenter + new Vector3(0f, 0f, kind == EnemyKind.NightEmperor ? 5f : 6f), null);
-            King.transform.SetParent(actorsRoot, true);
+            King.transform.SetParent(Stage, true);
             King.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             King.SetArena(FinalCenter, FinalRadius);
+            Game.Quest.SetFinalForm(kind == EnemyKind.NightEmperor ? 2 : 1);
         }
 
         public void LeaveFinalBattle()
@@ -212,6 +195,7 @@ namespace StarwindVR
             GroundMark.ClearAll();
             if (King != null) Destroy(King.gameObject);
             King = null;
+            Game.Quest.SetFinalForm(0);
         }
 
         void BuildFinalArena()

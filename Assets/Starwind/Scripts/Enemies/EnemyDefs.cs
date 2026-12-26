@@ -187,7 +187,7 @@ namespace StarwindVR
                 case EnemyKind.Golem:
                     return new EnemyDef
                     {
-                        kind = k, tier = MonsterTier.Boss, name = "いわゴーレム", hp = 260, atk = 22, def = 9, exp = 80, gold = 100,
+                        kind = k, tier = MonsterTier.Boss, name = "いわゴーレム", hp = 290, atk = 23, def = 9, exp = 80, gold = 100,
                         speed = 1.0f, aggro = 12f, attackRange = 2.9f, windup = 1.35f, recover = 1.9f, lunge = 0.6f,
                         radius = 1.0f, height = 3.2f, staggerable = false, leash = 18f,
                         shot = ShotStyle.Rock, shotRange = 13f, shotInterval = 5f, shotSpeed = 8f, shotSize = 0.7f,
@@ -210,7 +210,7 @@ namespace StarwindVR
                 case EnemyKind.Sorcerer:
                     return new EnemyDef
                     {
-                        kind = k, tier = MonsterTier.Boss, name = "まどうしゼルグ", hp = 760, atk = 34, def = 10, exp = 420, gold = 220,
+                        kind = k, tier = MonsterTier.Boss, name = "まどうしゼルグ", hp = 880, atk = 36, def = 11, exp = 420, gold = 220,
                         speed = 1.4f, aggro = 14f, attackRange = 2.6f, windup = 1.0f, recover = 1.7f, lunge = 0.5f,
                         hover = 0.2f, radius = 0.55f, height = 2.5f, flying = true, staggerable = false, leash = 40f,
                     };

@@ -6,7 +6,7 @@ namespace StarwindVR
     /// <summary>
     /// 道しるべ：
     ///  ・道ばたの「星のともしび」… いま行くべき道だけが、目的地のほうへ 流れるように光る
-    ///  ・門と わかれ道の 矢じるし看板　・村の大きな地図（つぎの もくてきに ピンが立つ）
+    ///  ・門と わかれ道の 矢じるし看板　・村の大きな地図（章の番号と、つぎの もくてきの ピンが立つ）
     ///  ・道ぞいの景色と 警告の立てふだ … その先に 何があるかを 予感させる
     /// </summary>
     public partial class World
@@ -81,6 +81,26 @@ namespace StarwindVR
 
         // --- 村の大きな地図 ---
 
+        class Badge
+        {
+            public int chapter;
+            public UnityEngine.UI.Image back;
+            public UnityEngine.UI.Text text;
+        }
+
+        readonly List<Badge> badges = new List<Badge>();
+
+        /// <summary>地図の上の 章の番号。緑：おわった章　金：いまの章　灰色：まだ先の章</summary>
+        void RefreshBadges(Quest q)
+        {
+            foreach (var b in badges)
+            {
+                bool now = b.chapter == q.Chapter.number, done = b.chapter < q.Chapter.number;
+                b.back.color = now ? ModelFactory.H("FFC93A") : done ? ModelFactory.H("5DAE5A") : ModelFactory.H("8C8272");
+                b.text.color = now ? MapInk : Color.white;
+            }
+        }
+
         void BuildMapBoard(Transform col)
         {
             var go = ModelFactory.MapBoard();
@@ -108,6 +128,23 @@ namespace StarwindVR
             Label("月の谷", 58f, 68f, 34, -0.115f);
             Label("太陽の神殿", -58f, 68f, 32, -0.12f);
             Label("★ いまは ここ", 0f, 0f, 28, 0.152f, "D8432F");
+            void Number(int chapter, string text, float x, float z) // どの章の ぶたいか
+            {
+                Vector2 at = new Vector2(0.5f + x * ModelFactory.MapScale / w, 0.5f + z * ModelFactory.MapScale / h);
+                var back = UIFactory.Image(c.transform, Color.white, at, at, new Vector2(-21f, -21f), new Vector2(21f, 21f));
+                back.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                var t = UIFactory.Text(c.transform, text, 34, Color.white, TextAnchor.MiddleCenter, at, at, new Vector2(-30f, -26f), new Vector2(30f, 26f));
+                t.fontStyle = FontStyle.Bold;
+                badges.Add(new Badge { chapter = chapter, back = back, text = t });
+            }
+            Number(1, "1", -29f, -54.5f);
+            Number(2, "2", -48f, -27f);
+            Number(3, "3", 61f, 26f);
+            Number(4, "4", -62f, 18f);
+            Number(5, "5", -17f, 82f);
+            Number(6, "6", 42f, 77f);
+            Number(7, "7", -42f, 77f);
+            Number(8, "終", 17f, 82f);
 
             Vector3 ex = go.transform.position + Vector3.back * 0.3f;
             Examine(ex, 2.95f, Story.MapLines, null, 2.5f, "ちずを みる");
@@ -232,16 +269,16 @@ namespace StarwindVR
         void RefreshRoads()
         {
             var q = Game.Quest;
-            foreach (var kv in roads) kv.Value.dir = RoadDir(kv.Key, q);
             roadTimer = 0f;
             LightRoads();
 
             Color ink = q.Night ? new Color(0.97f, 0.92f, 0.76f) : MapInk; // 夜は 明るい字にする
             foreach (var t in mapLabels) t.color = ink;
+            RefreshBadges(q);
             var goals = q.Goals();
             for (int k = 0; k < mapPins.Count; k++)
             {
-                bool on = k < goals.Count;
+                bool on = k < goals.Length;
                 mapPins[k].SetActive(on);
                 if (!on) continue;
                 Vector3 at = new Vector3(goals[k].pos.x * ModelFactory.MapScale, 1.55f + goals[k].pos.z * ModelFactory.MapScale + 0.02f, -0.075f);
@@ -249,31 +286,44 @@ namespace StarwindVR
             }
         }
 
-        /// <summary>それぞれの道を、いま どちら向きに たどればよいか。</summary>
-        static int RoadDir(Road r, Quest q)
+        /// <summary>それぞれの道を、いま どちら向きに たどればよいか。at は いまいる場所。</summary>
+        static int RoadDir(Road r, Quest q, Vector3 at)
         {
+            bool south = r == Road.South || r == Road.Farm || r == Road.Orchard;
             switch (q.Step)
             {
                 case QuestStep.TalkElder:
                     return r == Road.South || r == Road.Shrine ? -1 : 0;
                 case QuestStep.CalmCute:
-                    return r == Road.South || r == Road.Farm || r == Road.Orchard ? 1 : 0;
+                    return south ? 1 : 0;
                 case QuestStep.ReportElder:
-                    return r == Road.South || r == Road.Farm || r == Road.Orchard ? -1 : 0;
-                case QuestStep.Orbs:
-                    if (r == Road.East) return q.ForestOrb ? -1 : 1;
-                    if (r == Road.West) return q.StoneOrb ? -1 : 1;
-                    return r == Road.South || r == Road.Farm || r == Road.Orchard ? -1 : 0;
+                    return south ? -1 : 0;
+                case QuestStep.Ogre:
+                    if (r == Road.East) return 1;
+                    return south || r == Road.West ? -1 : 0;
+                case QuestStep.ReportGantz: // キャンプは 道のとちゅう。どちらがわに いるかで 向きが変わる
+                    if (r == Road.East) return at.x < ForestCampPos.x ? 1 : -1;
+                    return south || r == Road.West ? -1 : 0;
+                case QuestStep.Golem:
+                    if (r == Road.West) return 1;
+                    return south || r == Road.East ? -1 : 0;
+                case QuestStep.ReportOlga:
+                    if (r == Road.West) return at.x > RuinsCampPos.x ? 1 : -1;
+                    return south || r == Road.East ? -1 : 0;
                 case QuestStep.Drake:
                 case QuestStep.Crystal:
                     if (r == Road.North || r == Road.Lair) return 1;
                     return r == Road.East || r == Road.West ? -1 : 0;
-                case QuestStep.Keys:
+                case QuestStep.Spider:
+                case QuestStep.ReportSig:
                     if (r == Road.North) return 1;
-                    if (r == Road.Lair) return -1;
-                    if (r == Road.Moon) return q.MoonKey ? -1 : 1;
-                    if (r == Road.Sun) return q.SunKey ? -1 : 1;
-                    return 0;
+                    if (r == Road.Moon) return q.Step == QuestStep.Spider || at.x < MoonPost.x ? 1 : -1;
+                    return r == Road.Lair || r == Road.Sun ? -1 : 0;
+                case QuestStep.Sorcerer:
+                case QuestStep.ReportHelio:
+                    if (r == Road.North) return 1;
+                    if (r == Road.Sun) return q.Step == QuestStep.Sorcerer || at.x > SunPost.x ? 1 : -1;
+                    return r == Road.Lair || r == Road.Moon ? -1 : 0;
                 case QuestStep.King:
                     if (r == Road.North || r == Road.Lair) return 1;
                     return r == Road.Moon || r == Road.Sun ? -1 : 0;
@@ -296,9 +346,11 @@ namespace StarwindVR
 
         void LightRoads()
         {
+            Vector3 at = Game.Rig != null ? Game.Rig.Head.position : Vector3.zero;
             foreach (var kv in roads)
             {
                 var r = kv.Value;
+                r.dir = RoadDir(kv.Key, Game.Quest, at);
                 int lit = r.dir >= 0 ? roadPhase : 2 - roadPhase;
                 for (int g = 0; g < 3; g++)
                 {

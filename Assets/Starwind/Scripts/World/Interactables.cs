@@ -124,10 +124,14 @@ namespace StarwindVR
 
         public override IEnumerator Interact()
         {
+            int stage = Game.Quest.Stage; // 話しているうちに 章が変わったら、また 新しい話ができる
             if (Script != null) yield return Script(this);
-            heard = Game.Quest.Stage;
+            heard = stage;
             nextCheck = 0f;
         }
+
+        public void Forget() => heard = -1;
+        public void MarkHeard() => heard = Game.Quest.Stage;
     }
 
     /// <summary>調べると、そこで何が起きたのかが分かる場所。</summary>
@@ -164,10 +168,11 @@ namespace StarwindVR
 
         public override bool CanInteract => !opened;
 
-        public void SetOpenedSilently()
+        /// <summary>記録のとおりに、あいた（しまった）状態にする。</summary>
+        public void Restore(int mask)
         {
-            opened = true;
-            if (Lid) Lid.localRotation = Quaternion.Euler(-110f, 0f, 0f);
+            opened = (mask & (1 << Id)) != 0;
+            if (Lid) Lid.localRotation = Quaternion.Euler(opened ? -110f : 0f, 0f, 0f);
         }
 
         public override IEnumerator Interact()
@@ -208,7 +213,7 @@ namespace StarwindVR
         }
     }
 
-    /// <summary>後半の中ボスが落とすカギ。</summary>
+    /// <summary>第6章・第7章のボスが落とすカギ。</summary>
     public class KeyPickup : Interactable
     {
         public bool Moon;
@@ -232,9 +237,8 @@ namespace StarwindVR
             Effects.Burst(transform.position, ModelFactory.KeyColor(Moon), 1.5f, 0.5f);
             foreach (var r in GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
             Game.Audio.Play("fanfare");
-            bool both = Game.Quest.ObtainKey(Moon);
-            if (both) Game.World.OpenNightGate();
-            yield return Story.KeyObtained(Moon, both);
+            Game.Quest.Advance(Moon ? QuestStep.ReportSig : QuestStep.ReportHelio);
+            yield return Story.KeyObtained(Moon);
             Destroy(gameObject);
         }
     }

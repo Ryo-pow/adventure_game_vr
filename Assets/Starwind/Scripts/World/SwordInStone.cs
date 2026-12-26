@@ -26,7 +26,7 @@ namespace StarwindVR
             var s = go.AddComponent<SwordInStone>();
             s.PromptHeight = 1.85f;
             s.Range = 2.4f;
-            s.sword = ModelFactory.Sword(0).transform;
+            s.sword = ModelFactory.Sword(Game.Stats.WeaponTier).transform; // 章えらびで もどってきたときは、いまの剣
             s.sword.SetParent(go.transform, false);
             s.sword.localRotation = Quaternion.Euler(90f, 90f, 0f); // 刃を真下に、平らな面を正面（南）に
             s.rays = Rays(go.transform);
@@ -139,7 +139,7 @@ namespace StarwindVR
         }
     }
 
-    /// <summary>中ボスが落とすオーブ。</summary>
+    /// <summary>第3章・第4章のボスが落とすオーブ。</summary>
     public class OrbPickup : Interactable
     {
         public bool Forest;
@@ -166,8 +166,8 @@ namespace StarwindVR
             Effects.Burst(transform.position, OrbColor(Forest), 1.5f, 0.5f);
             foreach (var r in GetComponentsInChildren<MeshRenderer>()) r.enabled = false;
             Game.Audio.Play("fanfare");
-            bool both = Game.Quest.ObtainOrb(Forest);
-            yield return Story.OrbObtained(Forest, both);
+            Game.Quest.Advance(Forest ? QuestStep.ReportGantz : QuestStep.ReportOlga);
+            yield return Story.OrbObtained(Forest);
             Destroy(gameObject);
         }
     }

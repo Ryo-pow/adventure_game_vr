@@ -22,22 +22,23 @@ namespace StarwindVR
 
         public static WristHUD Create()
         {
-            var c = UIFactory.WorldCanvas("WristHUD", new Vector2(440, 330), WristScale);
+            var c = UIFactory.WorldCanvas("WristHUD", new Vector2(440, 360), WristScale);
             var h = c.gameObject.AddComponent<WristHUD>();
             var win = UIFactory.Window(c.transform, Vector2.zero, Vector2.one);
 
             var gold = new Color(1f, 0.9f, 0.5f);
             var pad = new Vector2(18, 0);
-            h.title = UIFactory.Text(win, "", 32, gold, TextAnchor.MiddleLeft, new Vector2(0, 0.85f), Vector2.one, pad, new Vector2(-12, -4));
-            h.hpText = UIFactory.Text(win, "", 30, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0.71f), new Vector2(1, 0.85f), pad, new Vector2(-12, 0));
-            h.hpFill = Bar(win, new Vector2(0.55f, 0.735f), new Vector2(0.96f, 0.825f), new Color(0.3f, 0.9f, 0.4f));
-            h.mpText = UIFactory.Text(win, "", 30, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0.57f), new Vector2(1, 0.71f), pad, new Vector2(-12, 0));
-            h.mpFill = Bar(win, new Vector2(0.55f, 0.595f), new Vector2(0.96f, 0.685f), new Color(0.35f, 0.6f, 1f));
-            h.info = UIFactory.Text(win, "", 24, new Color(0.85f, 0.85f, 0.85f), TextAnchor.UpperLeft, new Vector2(0, 0.35f), new Vector2(1, 0.56f), pad, new Vector2(-12, 0));
-            UIFactory.Image(win, new Color(1f, 1f, 1f, 0.35f), new Vector2(0.03f, 0.345f), new Vector2(0.97f, 0.35f), Vector2.zero, Vector2.zero);
-            h.quest = UIFactory.Text(win, "", 23, gold, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0.78f, 0.34f), pad, Vector2.zero);
-            h.compass = UIFactory.Text(win, "", 26, gold, TextAnchor.MiddleCenter, new Vector2(0.77f, 0f), new Vector2(1f, 0.12f), Vector2.zero, new Vector2(-6, 0));
-            h.arrow = UIFactory.Text(win, "▲", 50, gold, TextAnchor.MiddleCenter, new Vector2(0.77f, 0.12f), new Vector2(1f, 0.34f), Vector2.zero, new Vector2(-6, 0));
+            h.title = UIFactory.Text(win, "", 32, gold, TextAnchor.MiddleLeft, new Vector2(0, 0.86f), Vector2.one, pad, new Vector2(-12, -4));
+            h.hpText = UIFactory.Text(win, "", 30, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0.735f), new Vector2(1, 0.86f), pad, new Vector2(-12, 0));
+            h.hpFill = Bar(win, new Vector2(0.55f, 0.758f), new Vector2(0.96f, 0.838f), new Color(0.3f, 0.9f, 0.4f));
+            h.mpText = UIFactory.Text(win, "", 30, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0.61f), new Vector2(1, 0.735f), pad, new Vector2(-12, 0));
+            h.mpFill = Bar(win, new Vector2(0.55f, 0.633f), new Vector2(0.96f, 0.713f), new Color(0.35f, 0.6f, 1f));
+            h.info = UIFactory.Text(win, "", 24, new Color(0.85f, 0.85f, 0.85f), TextAnchor.UpperLeft, new Vector2(0, 0.41f), new Vector2(1, 0.6f), pad, new Vector2(-12, 0));
+            UIFactory.Image(win, new Color(1f, 1f, 1f, 0.35f), new Vector2(0.03f, 0.4f), new Vector2(0.97f, 0.405f), Vector2.zero, Vector2.zero);
+            // 章と段階・つぎの もくてき・つぎに会う人、右がわに 矢じるしと 距離
+            h.quest = UIFactory.Text(win, "", 23, gold, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0.78f, 0.395f), pad, Vector2.zero);
+            h.compass = UIFactory.Text(win, "", 26, gold, TextAnchor.MiddleCenter, new Vector2(0.77f, 0.02f), new Vector2(1f, 0.14f), Vector2.zero, new Vector2(-6, 0));
+            h.arrow = UIFactory.Text(win, "▲", 50, gold, TextAnchor.MiddleCenter, new Vector2(0.77f, 0.15f), new Vector2(1f, 0.36f), Vector2.zero, new Vector2(-6, 0));
 
             Game.Stats.Changed += h.Refresh;
             Game.Quest.Changed += h.Refresh;
@@ -77,8 +78,9 @@ namespace StarwindVR
 
         void ShowGoal()
         {
-            string to = goalName == "" ? "" : $"\n<size=22><color=#9FE8FF>→ {goalName}</color></size>";
-            quest.text = Game.Quest.Objective + to;
+            var q = Game.Quest;
+            string to = goalName == "" ? "" : $"\n<size=21><color=#9FE8FF>→ {goalName}</color></size>";
+            quest.text = $"<size=21><color=#F2F2F2>{q.Chapter.label}　{q.Progress}</color></size>\n{q.Objective}{to}";
         }
 
         /// <summary>目的地の方向（見ている向きが基準）と距離</summary>

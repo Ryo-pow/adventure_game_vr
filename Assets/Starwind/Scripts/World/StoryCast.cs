@@ -4,9 +4,9 @@ using UnityEngine;
 namespace StarwindVR
 {
     /// <summary>
-    /// 旅先で勇者を待っている人たち。だれが どこに立つかは、物語の進みぐあいで変わる。
-    ///  セラ（ほこら）→ ハンス（はたけ）→ ガンツ（森）・オルガ（遺跡）→ レオン（北のとりで）
-    ///  → 夜になったら シグ（月の谷）・ヘリオ（太陽の神殿）→ 夜の門の前に みんなが集まる → 村の おまつり
+    /// 旅先で勇者を待っている人たち。1 つの章に 1 人の案内役がいる。
+    ///  第1章 セラ（ほこら）→ 第2章 ハンス（はたけ）→ 第3章 ガンツ（森）→ 第4章 オルガ（遺跡）→ 第5章 レオン（北のとりで）
+    ///  → 第6章 シグ（月の谷）→ 第7章 ヘリオ（太陽の神殿）→ 最終章は 夜の門の前に みんなが集まる → 村の おまつり
     /// </summary>
     public partial class World
     {
@@ -57,10 +57,10 @@ namespace StarwindVR
             foreach (var r in cast)
             {
                 Vector3 s = q.Finished ? r.party : q.Step == QuestStep.King ? r.gate : r.home;
-                if (r.npc == sig && q.Step == QuestStep.Keys) s = new Vector3(38f, 61.8f, 240f); // 糸から 助けだされた あと
+                if (r.npc == sig && q.Step == QuestStep.ReportSig) s = new Vector3(38f, 61.8f, 240f); // 糸から 助けだされた ところ
                 r.npc.StandAt(Ground(s.x, s.y), s.z);
             }
-            bool bound = q.Night && !q.MoonKey;
+            bool bound = q.Step == QuestStep.Spider;
             if (sig == null) return;
             sig.gameObject.SetActive(!bound);
             sigBound.gameObject.SetActive(bound);

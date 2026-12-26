@@ -1,20 +1,34 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace StarwindVR
 {
-    /// <summary>物語の進みぐあい。上から順に進む。</summary>
+    /// <summary>物語の進みぐあい。上から順に進む（章の区切りは Chapters.cs）。</summary>
     public enum QuestStep
     {
+        // 第1章　はじまりの 剣
         DrawSword,   // ほこらで 剣をぬく
         TalkElder,   // 村長に あう（盾をもらう）
+        // 第2章　もふもふ そうげんの なぞ
         CalmCute,    // いたずらモンスターを なだめる
         ReportElder, // 村長に ほうこく
-        Orbs,        // 森のオーブと 岩のオーブを あつめる
+        // 第3章　かげの森の きょじん
+        Ogre,        // オーガを しずめて 森のオーブを とりもどす
+        ReportGantz, // ガンツに しらせる
+        // 第4章　めざめた 石の ばんにん
+        Golem,       // ゴーレムを しずめて 岩のオーブを とりもどす
+        ReportOlga,  // オルガに しらせる
+        // 第5章　ふういんの 竜
         Drake,       // 竜を たおす
-        Crystal,     // クリスタルを とりもどす
-        Keys,        // 世界が夜になる。月のカギと 太陽のカギを あつめる
+        Crystal,     // クリスタルを とる（世界が夜になる）
+        // 第6章　きえた うたびと
+        Spider,      // よるぐもの女王を たおして 月のカギを とる
+        ReportSig,   // シグの ぶじを たしかめる
+        // 第7章　うばわれた 太陽
+        Sorcerer,    // ゼルグを たおして 太陽のカギを とる
+        ReportHelio, // ヘリオに しらせる（星風の剣）
+        // 最終章　とこよの おう
         King,        // 夜の門の先で ラスボスと たたかう
+        // エピローグ
         Done,        // クリア後
     }
 
@@ -41,6 +55,14 @@ namespace StarwindVR
         }
     }
 
+    /// <summary>章の おわりのページに見せる記録</summary>
+    public struct ChapterRecord
+    {
+        public int startLevel; // 章を はじめたときの レベル
+        public int beaten;     // あいてを した モンスターの数
+        public float seconds;  // かかった時間
+    }
+
     /// <summary>
     /// クエストの状態と「いま何をすればいいか」。
     /// 手首の表示・光の柱・道の ともしび・地図のピン・ミルの案内・村人のセリフは、すべてこれを見て変わる。
@@ -51,24 +73,43 @@ namespace StarwindVR
 
         public QuestStep Step { get; private set; } = QuestStep.DrawSword;
         public int CuteCount { get; private set; }
-        public bool ForestOrb { get; private set; }
-        public bool StoneOrb { get; private set; }
-        public bool MoonKey { get; private set; }
-        public bool SunKey { get; private set; }
         public Guides Met { get; private set; }
+        /// <summary>いちばん先まで進んだ章の番号（ここまでの章は、いつでも やりなおせる）</summary>
+        public int Opened { get; private set; } = 1;
+        /// <summary>この章の記録</summary>
+        public ChapterRecord Record;
+
+        // --- ここから下は 記録に のこさない、その場だけの状態 ---
+
+        /// <summary>この章のボスを たおして、落とした宝を まだ ひろっていない</summary>
+        public bool BossDown { get; private set; }
+        /// <summary>ボスが 宝を落とした場所</summary>
+        public Vector3 PrizePos { get; private set; }
+        /// <summary>案内役に会わずに 先へ進んだ（その段階は とばす）</summary>
+        public bool PassedGuide { get; private set; }
+        /// <summary>最後の戦い：0 まだ門の外 ／ 1 常夜の王 ／ 2 ノクターン・ゼロ</summary>
+        public int FinalForm { get; private set; }
+        bool shieldTaken;
 
         public event System.Action Changed;
 
+        public Chapter Chapter => Chapters.Of(Step);
         public bool HasSword => Step > QuestStep.DrawSword;
-        public bool HasShield => Step > QuestStep.TalkElder;
+        public bool HasShield => Step > QuestStep.TalkElder || shieldTaken;
+        public bool ForestOrb => Step > QuestStep.Ogre;
+        public bool StoneOrb => Step > QuestStep.Golem;
+        public bool MoonKey => Step > QuestStep.Spider;
+        public bool SunKey => Step > QuestStep.Sorcerer;
         /// <summary>北の結界が開いているか</summary>
         public bool LairOpen => Step >= QuestStep.Drake;
         public bool BossDefeated => Step >= QuestStep.Crystal;
         public bool Finished => Step == QuestStep.Done;
         /// <summary>常夜の王が 空をおおっている間</summary>
-        public bool Night => Step == QuestStep.Keys || Step == QuestStep.King;
+        public bool Night => Step >= QuestStep.Spider && Step <= QuestStep.King;
+        /// <summary>宝を手に入れて、案内役に しらせに行くところ</summary>
+        public bool Reporting => Step == QuestStep.ReportGantz || Step == QuestStep.ReportOlga || Step == QuestStep.ReportSig || Step == QuestStep.ReportHelio;
         /// <summary>物語の場面番号。変わると、村人たちが 新しい話をしてくれる。</summary>
-        public int Stage => (int)Step * 16 + (ForestOrb ? 1 : 0) + (StoneOrb ? 2 : 0) + (MoonKey ? 4 : 0) + (SunKey ? 8 : 0);
+        public int Stage => (int)Step;
 
         public bool Knows(Guides g) => (Met & g) != 0;
 
@@ -85,18 +126,54 @@ namespace StarwindVR
         {
             Step = (QuestStep)Mathf.Clamp(d.step, 0, (int)QuestStep.Done);
             CuteCount = Mathf.Clamp(d.cuteCount, 0, CuteGoal);
-            ForestOrb = d.forestOrb;
-            StoneOrb = d.stoneOrb;
-            MoonKey = d.moonKey;
-            SunKey = d.sunKey;
             Met = (Guides)d.met;
+            Opened = Mathf.Clamp(Mathf.Max(d.opened, Chapter.number), 1, Chapters.All.Length);
+            Record = new ChapterRecord { startLevel = Mathf.Max(1, d.startLevel), beaten = Mathf.Max(0, d.beaten), seconds = Mathf.Max(0f, d.seconds) };
+            ClearMoment();
+            Changed?.Invoke();
+        }
+
+        void ClearMoment()
+        {
+            BossDown = false;
+            PassedGuide = false;
+            shieldTaken = false;
+            FinalForm = 0;
         }
 
         /// <summary>次の段階へ進める（後戻りはしない）。</summary>
         public void Advance(QuestStep to)
         {
             if (to <= Step) return;
+            bool chapter = Chapters.Of(to) != Chapter;
             Step = to;
+            BossDown = false;
+            if (chapter)
+            {
+                ClearMoment();
+                Opened = Mathf.Max(Opened, Chapter.number);
+            }
+            Changed?.Invoke();
+        }
+
+        /// <summary>章の いちばん はじめに もどる（章えらび・はじめから）。</summary>
+        public void JumpTo(Chapter c)
+        {
+            Step = c.first;
+            CuteCount = 0;
+            foreach (var x in Chapters.All)
+                if (x.number >= c.number) Met &= ~x.who; // 案内役の はなしを もういちど 聞けるように
+            ClearMoment();
+            Opened = Mathf.Max(Opened, c.number);
+            Changed?.Invoke();
+        }
+
+        /// <summary>章を はじめたばかりで、まだ何もしていないか</summary>
+        public bool AtChapterStart => Step == Chapter.first && !Finished && !Knows(Chapter.who) && (Step != QuestStep.CalmCute || CuteCount == 0);
+
+        public void TakeShield()
+        {
+            shieldTaken = true;
             Changed?.Invoke();
         }
 
@@ -114,168 +191,67 @@ namespace StarwindVR
             return false;
         }
 
-        /// <returns>2 つそろったら true</returns>
-        public bool ObtainOrb(bool forest)
+        /// <summary>章のボスが 宝を落とした。</summary>
+        public void BossFell(Vector3 prize)
         {
-            if (forest) ForestOrb = true;
-            else StoneOrb = true;
-            // 報告より先にオーブを手に入れていても、報告が済むまでは話を進めない
-            if (ForestOrb && StoneOrb && Step == QuestStep.Orbs)
-            {
-                Advance(QuestStep.Drake);
-                return true;
-            }
+            PrizePos = prize;
+            BossDown = true;
             Changed?.Invoke();
-            return false;
         }
 
-        /// <returns>2 つそろったら true</returns>
-        public bool ObtainKey(bool moon)
+        /// <summary>最後の戦いの いまの相手（0 なら 戦っていない）</summary>
+        public void SetFinalForm(int form)
         {
-            if (moon) MoonKey = true;
-            else SunKey = true;
-            if (MoonKey && SunKey && Step == QuestStep.Keys)
-            {
-                Advance(QuestStep.King);
-                return true;
-            }
+            if (FinalForm == form) return;
+            FinalForm = form;
             Changed?.Invoke();
-            return false;
+        }
+
+        /// <summary>案内役に会わないまま、その先の目的地へ ずっと近づいたら、その段階を とばす。</summary>
+        public void NoticePassing(Vector3 p)
+        {
+            var c = Chapter;
+            if (PassedGuide || c.who == Guides.None || !HasSword || Knows(c.who)) return;
+            if (Game.FlatDistance(p, c.goalPos) > Game.FlatDistance(c.guidePos, c.goalPos) - 4f) return;
+            PassedGuide = true;
+            Changed?.Invoke();
         }
 
         // =====================================================================
         // プレイヤーに見せる 物語の指針
         // =====================================================================
 
-        /// <summary>章の名前</summary>
-        public string Chapter
+        /// <summary>章の中の いまの段階（0 から）。さきの段階が終わっていれば、手前は とばしたことにする。</summary>
+        public int BeatIndex
         {
             get
             {
-                switch (Step)
-                {
-                    case QuestStep.DrawSword:
-                    case QuestStep.TalkElder: return "序章　はじまりの ほこら";
-                    case QuestStep.CalmCute:
-                    case QuestStep.ReportElder: return "第1章　もふもふ そうげんの なぞ";
-                    case QuestStep.Orbs: return "第2章　ふたつの オーブ";
-                    case QuestStep.Drake:
-                    case QuestStep.Crystal: return "第3章　ふういんの 竜";
-                    case QuestStep.Keys: return "第4章　あさの こない よる";
-                    case QuestStep.King: return "最終章　とこよの おう";
-                    default: return "終章　ほしかぜの 勇者";
-                }
+                var b = Chapter.beats;
+                for (int i = b.Length - 1; i >= 0; i--)
+                    if (b[i].done(this)) return Mathf.Min(i + 1, b.Length - 1);
+                return 0;
             }
         }
+
+        public Beat Beat => Chapter.beats[BeatIndex];
+        /// <summary>章と段階の番号。変わったら、つぎの もくてきを 知らせる。</summary>
+        public int BeatKey => Chapter.number * 10 + BeatIndex;
+        /// <summary>「2/4」のような、章の中の進みぐあい（エピローグでは空）</summary>
+        public string Progress => Finished ? "" : $"{BeatIndex + 1}/{Chapter.beats.Length}";
 
         /// <summary>つぎの もくてき</summary>
-        public string Objective
-        {
-            get
-            {
-                switch (Step)
-                {
-                    case QuestStep.DrawSword: return "めのまえの 剣を ひきぬく";
-                    case QuestStep.TalkElder: return "北の 村へ いき 村長に あう";
-                    case QuestStep.CalmCute: return $"いたずらモンスターを なだめる {CuteCount}/{CuteGoal}";
-                    case QuestStep.ReportElder: return "村長に ほうこくする";
-                    case QuestStep.Orbs: return $"オーブを あつめる　森{(ForestOrb ? "○" : "－")} 岩{(StoneOrb ? "○" : "－")}";
-                    case QuestStep.Drake: return "北の 竜 エンバードレイクを たおす";
-                    case QuestStep.Crystal: return "さいだんの クリスタルを とる";
-                    case QuestStep.Keys: return $"カギを あつめる　月{(MoonKey ? "○" : "－")} 太陽{(SunKey ? "○" : "－")}";
-                    case QuestStep.King: return "夜の門を くぐり 常夜の王を たおす";
-                    default: return "じゆうに ぼうけんする";
-                }
-            }
-        }
+        public string Objective => Beat.text(this);
 
         /// <summary>どこへ行けばいいかの ひとこと</summary>
-        public string Hint
-        {
-            get
-            {
-                switch (Step)
-                {
-                    case QuestStep.DrawSword: return "つかを にぎって、 うえへ もちあげよう";
-                    case QuestStep.TalkElder: return "みちばたの ひかる 石を たどって 北へ";
-                    case QuestStep.CalmCute: return "南の わかれみちの さき。 農夫の ハンスに はなしを きこう";
-                    case QuestStep.ReportElder: return "村の まんなかに いる ガルド村長の ところへ";
-                    case QuestStep.Orbs:
-                        return ForestOrb ? "西の 門から わすれられた遺跡へ。 学者の オルガが まっている"
-                            : StoneOrb ? "東の 門から かげの森へ。 きこりの ガンツが まっている"
-                            : "東の かげの森と、 西の わすれられた遺跡へ";
-                    case QuestStep.Drake: return "北の とりでで 騎士の レオンに はなしを きこう";
-                    case QuestStep.Crystal: return "竜の すみかの いちばん おく";
-                    case QuestStep.Keys:
-                        return MoonKey ? "北の わかれみちを ひだり、 太陽の神殿へ"
-                            : SunKey ? "北の わかれみちを みぎ、 月の谷へ"
-                            : "北の わかれみち。 みぎは 月の谷、 ひだりは 太陽の神殿";
-                    case QuestStep.King: return "竜の すみかに ひらいた 夜の門へ。 みんなが まっている";
-                    default: return "村の おまつりを たのしもう";
-                }
-            }
-        }
+        public string Hint => Beat.hint;
 
         /// <summary>すいしょうレベル（0 なら とくに無し）</summary>
-        public int AdvisedLevel
-        {
-            get
-            {
-                switch (Step)
-                {
-                    case QuestStep.Orbs: return 3;
-                    case QuestStep.Drake: return 6;
-                    case QuestStep.Keys: return 9;
-                    case QuestStep.King: return 11;
-                    default: return 0;
-                }
-            }
-        }
-
-        static readonly Goal Forest = new Goal(World.ForestCenter, "オーガの ねぐら", Place.Forest), Ruins = new Goal(World.RuinsCenter, "ゴーレムの ひろば", Place.Ruins);
-        static readonly Goal MoonGoal = new Goal(World.MoonCenter, "月の谷の おく", Place.Moon), SunGoal = new Goal(World.SunCenter, "太陽の神殿", Place.Sun);
+        public int AdvisedLevel => Chapter.level;
 
         /// <summary>いまの目的地（2 つあるときは、どちらから行ってもよい）。</summary>
-        public List<Goal> Goals()
-        {
-            var list = new List<Goal>();
-            switch (Step)
-            {
-                case QuestStep.DrawSword:
-                    list.Add(new Goal(World.ShrineCenter, "だいざの 剣", Place.Shrine));
-                    break;
-                case QuestStep.TalkElder:
-                case QuestStep.ReportElder:
-                    list.Add(new Goal(World.ElderPos, "ガルド村長", Place.Village));
-                    break;
-                case QuestStep.CalmCute:
-                    foreach (var f in World.CuteFields) list.Add(new Goal(f, "もふもふ そうげん", Place.Field));
-                    break;
-                case QuestStep.Orbs:
-                    if (!ForestOrb) list.Add(Forest);
-                    if (!StoneOrb) list.Add(Ruins);
-                    break;
-                case QuestStep.Drake:
-                    list.Add(new Goal(World.LairCenter, "竜の すみか", Place.Lair));
-                    break;
-                case QuestStep.Crystal:
-                    list.Add(new Goal(World.LairCenter + new Vector3(0f, 0f, 13f), "さいだんの クリスタル", Place.Lair));
-                    break;
-                case QuestStep.Keys:
-                    if (!MoonKey) list.Add(MoonGoal);
-                    if (!SunKey) list.Add(SunGoal);
-                    break;
-                case QuestStep.King:
-                    list.Add(new Goal(World.GatePos, "夜の門", Place.Lair));
-                    break;
-            }
-            return list;
-        }
+        public Goal[] Goals() => Beat.goals(this);
 
-        /// <summary>
-        /// いまいる場所から見た 次の目的地。無いときは false。
-        /// 旅先で待っている人に まだ会っていなければ、とちゅうの その人のところへ 先に案内する。
-        /// </summary>
+        /// <summary>いまいる場所から見た 次の目的地。無いときは false。</summary>
         public bool TryGetTarget(Vector3 from, out Goal goal)
         {
             goal = default;
@@ -284,28 +260,11 @@ namespace StarwindVR
             foreach (var g in Goals())
             {
                 float d = Game.FlatDistance(from, g.pos);
-                if (g.place == Place.Ruins || g.place == Place.Sun) d += 14f; // まよったら 森・月から すすめる
                 if (d >= best) continue;
                 best = d;
                 goal = g;
             }
-            if (best == float.MaxValue) return false;
-
-            if (Step == QuestStep.TalkElder) Via(from, Guides.Sera, World.SeraPos, "巫女の セラ", ref goal);
-            else if (Step == QuestStep.CalmCute && goal.pos.x < 0f) Via(from, Guides.Hans, World.FarmPos, "農夫の ハンス", ref goal);
-            else if (goal.place == Place.Forest) Via(from, Guides.Gantz, World.ForestCampPos, "きこりの ガンツ", ref goal);
-            else if (goal.place == Place.Ruins) Via(from, Guides.Olga, World.RuinsCampPos, "学者の オルガ", ref goal);
-            else if (Step == QuestStep.Drake) Via(from, Guides.Leon, World.OutpostPos, "騎士の レオン", ref goal);
-            else if (goal.place == Place.Moon) Via(from, Guides.Sig, World.MoonPost, "うたびとの シグ", ref goal);
-            else if (goal.place == Place.Sun) Via(from, Guides.Helio, World.SunPost, "神官の ヘリオ", ref goal);
-            return true;
-        }
-
-        /// <summary>まだ会っていない案内人が 目的地の手前にいるなら、そちらを先にする。</summary>
-        void Via(Vector3 from, Guides who, Vector3 at, string name, ref Goal goal)
-        {
-            if (Knows(who) || Game.FlatDistance(from, goal.pos) < Game.FlatDistance(at, goal.pos) - 4f) return;
-            goal = new Goal(at, name, goal.place);
+            return best < float.MaxValue;
         }
     }
 

@@ -295,11 +295,12 @@ namespace StarwindVR
             });
             Examine(Ground(PedestalPos.x, PedestalPos.z), 1.75f, Story.PedestalLines, null, 2.3f);
 
-            // 東と西の門：村長の ゆるしが出るまでは バリケードで ふさがれている
+            // 東の門は第3章、西の門は第4章になるまで、バリケードで ふさがれている
             foreach (int s in new[] { 1, -1 })
             {
                 float g = 23.2f * s;
-                StoryProps(s > 0 ? "EastGateClosed" : "WestGateClosed", q => q.Step < QuestStep.Orbs, (m, t) =>
+                var opens = s > 0 ? QuestStep.Ogre : QuestStep.Golem;
+                StoryProps(s > 0 ? "EastGateClosed" : "WestGateClosed", q => q.Step < opens, (m, t) =>
                 {
                     for (int k = -1; k <= 1; k++)
                     {
@@ -308,12 +309,12 @@ namespace StarwindVR
                     }
                     DangerSign(m, t, g - 1.5f * s, 2.7f, -90f * s, "とおれません");
                 });
-                StoryProps(s > 0 ? "EastGateOpen" : "WestGateOpen", q => q.Step >= QuestStep.Orbs, (m, t) =>
+                StoryProps(s > 0 ? "EastGateOpen" : "WestGateOpen", q => q.Step >= opens, (m, t) =>
                 {
                     ModelFactory.Barricade(m, Ground(g + 1.2f * s, 5.6f), 90f - 25f * s, 2.3f);
                     ModelFactory.Barricade(m, Ground(g + 1.2f * s, -5.6f), 90f + 25f * s, 2.3f);
                 });
-                Examine(Ground(g, 0f), 1.7f, Story.GateLines, () => Game.Quest.Step < QuestStep.Orbs, 3f);
+                Examine(Ground(g, 0f), 1.7f, () => Story.GateLines(s > 0), () => Game.Quest.Step < opens, 3f);
             }
 
             // 夜：門の たいまつと、みんなで かこむ たき火
@@ -409,7 +410,7 @@ namespace StarwindVR
                     ModelFactory.FencePost(m, c);
                 }
             }
-            StoryProps("FarmRaided", q => q.Step < QuestStep.Orbs, (m, t) =>
+            StoryProps("FarmRaided", q => q.Step < QuestStep.Ogre, (m, t) =>
             {
                 Crops(m, true);
                 Fence(m, true);
@@ -421,7 +422,7 @@ namespace StarwindVR
                     else ModelFactory.Carrot(m, p, k * 73f, k % 2 == 0);
                 }
             });
-            StoryProps("FarmGrown", q => q.Step >= QuestStep.Orbs, (m, t) =>
+            StoryProps("FarmGrown", q => q.Step >= QuestStep.Ogre, (m, t) =>
             {
                 Crops(m, false);
                 Fence(m, false);
@@ -484,7 +485,8 @@ namespace StarwindVR
             ModelFactory.SnappedTree(mb, Ground(46.4f, 13f), 160f);
             CapCol(col, Ground(46.4f, 13f), 0.45f, 2f);
 
-            StoryProps("CartBroken", q => !q.ForestOrb, (m, t) =>
+            // 荷車は、第3章で オーガを しずめるまでの間だけ こわれている
+            StoryProps("CartBroken", q => q.Step == QuestStep.Ogre, (m, t) =>
             {
                 ModelFactory.Cart(m, Ground(56f, 13.4f), 120f, true);
                 BoxCol(t, Ground(56f, 13.4f) + Vector3.up * 0.4f, new Vector3(1.4f, 0.9f, 2f), 120f);
@@ -494,24 +496,25 @@ namespace StarwindVR
                     m.Cyl(ModelFactory.H("6B4A2E"), p + Vector3.up * 0.18f, new Vector3(0.36f, 1.7f, 0.36f), new Vector3(90f, k * 47f, 0f));
                 }
             });
-            StoryProps("CartFixed", q => q.ForestOrb, (m, t) =>
+            StoryProps("CartFixed", q => q.Step != QuestStep.Ogre, (m, t) =>
             {
                 ModelFactory.Cart(m, Ground(56f, 13.8f), 100f, false);
                 BoxCol(t, Ground(56f, 13.8f) + Vector3.up * 0.5f, new Vector3(1.4f, 1f, 2f), 100f);
                 for (int k = 0; k < 3; k++) m.Cyl(ModelFactory.H("6B4A2E"), Ground(56f, 13.8f) + new Vector3(0f, k == 2 ? 1.12f : 0.82f, k == 2 ? 0f : (k - 0.5f) * 0.4f), new Vector3(0.36f, 1.7f, 0.36f), new Vector3(90f, 100f, 0f));
-                for (int k = 0; k < 8; k++) ModelFactory.Flowers(m, Ground(47f + k * 1.3f, 11.6f + (k % 3) * 0.5f), k);
             });
             Examine(Ground(56f, 13.4f), 1.6f, Story.CartLines, null, 2.4f);
 
             // 道にのこる 巨人の足あと（キャンプ → ねぐら）
-            for (int k = 0; k < 13; k++)
+            StoryProps("OgrePrints", q => q.Step == QuestStep.Ogre, (m, t) =>
             {
-                float x = 55f + k * 1.55f, dz = EastRoad(x + 0.5f) - EastRoad(x - 0.5f);
-                bool left = k % 2 == 0;
-                Vector3 p = Ground(x, EastRoad(x) + (left ? 0.62f : -0.62f));
-                ModelFactory.Footprint(cb.At(p), p, Mathf.Atan2(1f, dz) * Mathf.Rad2Deg, left, 1.15f);
-            }
-            StoryProps("OgreSign", q => !q.ForestOrb, (m, t) => DangerSign(m, t, 59.6f, EastRoad(59.6f) + 3.4f, -90f, "オーガ！"));
+                for (int k = 0; k < 13; k++)
+                {
+                    float x = 55f + k * 1.55f, dz = EastRoad(x + 0.5f) - EastRoad(x - 0.5f);
+                    bool left = k % 2 == 0;
+                    ModelFactory.Footprint(m, Ground(x, EastRoad(x) + (left ? 0.62f : -0.62f)), Mathf.Atan2(1f, dz) * Mathf.Rad2Deg, left, 1.15f);
+                }
+            });
+            StoryProps("OgreSign", q => q.Step == QuestStep.Ogre, (m, t) => DangerSign(m, t, 59.6f, EastRoad(59.6f) + 3.4f, -90f, "オーガ！"));
             // なわばりの しるし
             foreach (float a in new[] { 228f, 262f })
             {
@@ -527,9 +530,10 @@ namespace StarwindVR
             ModelFactory.Sack(lm, loot + new Vector3(-0.9f, 0f, 0.2f), 20f);
             ModelFactory.Crate(lm, loot + new Vector3(0.3f, 0f, -1f), 50f, 0.8f);
             CapCol(col, loot, 0.9f, 1f);
-            // オーガがいなくなった森
+            // オーガが しずまった森
             StoryProps("ForestHealed", q => q.ForestOrb, (m, t) =>
             {
+                for (int k = 0; k < 8; k++) ModelFactory.Flowers(m, Ground(47f + k * 1.3f, 11.6f + (k % 3) * 0.5f), k);
                 for (int k = 0; k < 16; k++)
                 {
                     float a = k * 2.4f, r = 3f + (k * 5 % 9);
@@ -563,7 +567,8 @@ namespace StarwindVR
             ModelFactory.GolemStatue(cb.At(s1), s1, 120f, true);
             BoxCol(col, s1 + Vector3.up * 1.2f, new Vector3(1.8f, 2.4f, 1.4f), 120f);
             BoxCol(col, s2 + Vector3.up * 0.25f, new Vector3(1.9f, 0.5f, 1.6f), 60f);
-            StoryProps("GolemGone", q => !q.StoneOrb, (m, t) =>
+            // 第4章の間だけ、動きだして いなくなる
+            StoryProps("GolemGone", q => q.Step == QuestStep.Golem, (m, t) =>
             {
                 ModelFactory.GolemStatue(m, s2, 60f, false);
                 for (int k = 0; k < 6; k++) // 遺跡へ向かう 四角い足あと
@@ -573,9 +578,9 @@ namespace StarwindVR
                     m.Box(ModelFactory.H("4E3522"), p + Vector3.up * 0.02f, new Vector3(0.75f, 0.05f, 0.55f), new Vector3(0f, 20f, 0f));
                 }
             });
-            StoryProps("GolemBack", q => q.StoneOrb, (m, t) =>
+            StoryProps("GolemAsleep", q => q.Step != QuestStep.Golem, (m, t) => ModelFactory.GolemStatue(m, s2, 60f, true));
+            StoryProps("GolemBack", q => q.StoneOrb, (m, t) => // また ねむりについた
             {
-                ModelFactory.GolemStatue(m, s2, 60f, true); // また ねむりについた
                 for (int k = 0; k < 6; k++) ModelFactory.Flowers(m, s2 + new Vector3(Mathf.Sin(k) * 1.6f, 0f, Mathf.Cos(k) * 1.6f), k);
             });
             Examine(s2, 2.2f, Story.GolemBaseLines, null, 2.6f);
@@ -583,7 +588,7 @@ namespace StarwindVR
             Vector3 arch = Ground(-64.4f, WestRoad(-64.4f));
             ModelFactory.RuinArch(cb.At(arch), arch, 80f, 6.4f, ModelFactory.H("9A9A92"), ModelFactory.H("6F6F68"));
             for (int s = -1; s <= 1; s += 2) CapCol(col, arch + Quaternion.Euler(0f, 80f, 0f) * new Vector3(3.2f * s, 0f, 0f), 0.6f, 4f);
-            StoryProps("GolemSign", q => !q.StoneOrb, (m, t) => DangerSign(m, t, -53.5f, WestRoad(-53.5f) + 3.3f, 90f, "ゴーレム！")); // 像を かくさないように、すこし手前
+            StoryProps("GolemSign", q => q.Step == QuestStep.Golem, (m, t) => DangerSign(m, t, -53.5f, WestRoad(-53.5f) + 3.3f, 90f, "ゴーレム！")); // 像を かくさないように、すこし手前
         }
 
         // --- 北のとりで：竜と けっかいを 見はる騎士 ---
@@ -634,7 +639,7 @@ namespace StarwindVR
             for (int ring = 1; ring <= 3; ring++)
                 for (int k = 0; k < 8; k++) mb.Limb(web, Vector3.Lerp(c, spokes[k], ring * 0.27f), Vector3.Lerp(c, spokes[(k + 1) % 8], ring * 0.27f), 0.015f, 0.015f, 4);
             // 落ちている リュート（まゆの中の人の もちもの）
-            StoryProps("LostLute", q => q.Night && !q.MoonKey, (m, t) =>
+            StoryProps("LostLute", q => q.Step == QuestStep.Spider, (m, t) =>
             {
                 Vector3 l = Ground(37.3f, 61.3f);
                 m.Soft(ModelFactory.H("B5763A"), l + Vector3.up * 0.09f, new Vector3(0.3f, 0.16f, 0.36f), new Vector3(0f, 35f, 0f));
@@ -642,8 +647,8 @@ namespace StarwindVR
             });
 
             // 夜のあいだだけ、とりでの兵が立てた 立てふだ
-            StoryProps("SpiderSign", q => q.Night && !q.MoonKey, (m, t) => DangerSign(m, t, 42.9f, 58.1f, -110f, "よるぐも！"));
-            StoryProps("SorcererSign", q => q.Night && !q.SunKey, (m, t) => DangerSign(m, t, -37.8f, 56.6f, 107f, "まどうし！"));
+            StoryProps("SpiderSign", q => q.Step == QuestStep.Spider, (m, t) => DangerSign(m, t, 42.9f, 58.1f, -110f, "よるぐも！"));
+            StoryProps("SorcererSign", q => q.Step == QuestStep.Sorcerer, (m, t) => DangerSign(m, t, -37.8f, 56.6f, 107f, "まどうし！"));
 
             // 太陽の神殿：消えない火と、太陽を かかげる像
             Vector3 g1 = Ground(-40.7f, 65.6f), g2 = Ground(-43.4f, 57f);
@@ -655,7 +660,7 @@ namespace StarwindVR
             Vector3 st = Ground(-36.6f, 67.2f);
             ModelFactory.Tent(cb.At(st), st, YawTo(st, -31.6f, 64.4f), ModelFactory.H("F2E2B8"), 0.9f);
             BoxCol(col, st + Vector3.up * 0.6f, new Vector3(1.8f, 1.2f, 2.4f), YawTo(st, -31.6f, 64.4f));
-            // かがり火：ゼルグに うばわれている間は 消えている
+            // かがり火：夜になってから、ゼルグを たおすまでの間は 消えている
             var fires = new List<Vector3>();
             foreach (float ang in new[] { 15f, 75f, 195f, 255f, 315f, 96f, 130f })
             {

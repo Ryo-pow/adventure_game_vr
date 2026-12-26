@@ -39,7 +39,7 @@ namespace StarwindVR
         public DrakeBoss Boss { get; private set; }
         public readonly List<EnemySpawner> Spawners = new List<EnemySpawner>();
 
-        /// <summary>中ボス（倒し終わっていれば null）</summary>
+        /// <summary>中ボス（その章だけに いる。倒し終わっていれば null）</summary>
         public Enemy Ogre { get; private set; }
         public Enemy Golem { get; private set; }
 
@@ -50,6 +50,10 @@ namespace StarwindVR
         MeshRenderer barrierRenderer;
         int barrierState = -1;
         Transform actorsRoot;
+        /// <summary>章ごとに置きなおすもの（ボス・宝・門など）の親</summary>
+        public Transform Stage { get; private set; }
+        /// <summary>第5章の おわり：まだ章は変わっていないが、空が夜に変わっていく</summary>
+        public bool NightComing;
 
         public Vector3 SpawnPoint => Ground(0f, -8f);
         public Vector3 ShrineSpawn => Ground(ShrineCenter.x, ShrineCenter.z - 3.2f);
@@ -178,18 +182,56 @@ namespace StarwindVR
             BuildCast();
             BuildChests();
             BuildSpawners();
-            var q = Game.Quest;
-            if (!q.HasSword) SwordInStone.Create(actorsRoot, Ground(ShrineCenter.x, ShrineCenter.z));
             HeroMirror.Create(actorsRoot, Ground(MirrorPos.x, MirrorPos.z));
-            if (!q.ForestOrb) Ogre = SpawnMidBoss(EnemyKind.Ogre, Ground(ForestCenter.x + 4f, ForestCenter.z + 1f), -90f);
-            if (!q.StoneOrb) Golem = SpawnMidBoss(EnemyKind.Golem, Ground(RuinsCenter.x - 4f, RuinsCenter.z), 90f);
-            if (!q.BossDefeated) SpawnBoss();
-            else if (!q.Finished) SpawnCrystalPickup();
-            if (q.Step == QuestStep.Keys) SpawnKeepers();
-            if (q.Step == QuestStep.King) OpenNightGate();
-            if (q.Finished) PlaceVillageCrystal();
-            q.Changed += RefreshStory;
+            SetStage();
+            Game.Quest.Changed += RefreshStory;
             RefreshStory();
+        }
+
+        /// <summary>
+        /// いまの章に 出てくるものを そろえる（章の はじめ・つづきから・章えらび）。
+        /// ボスは その章にだけ いるので、物語は かならず章の順に進む。竜だけは、はじめから 結界の中に見えている。
+        /// </summary>
+        public void SetStage()
+        {
+            if (Stage != null) Destroy(Stage.gameObject);
+            Stage = new GameObject("Stage").transform;
+            Stage.SetParent(actorsRoot, false);
+            Ogre = Golem = null;
+            Boss = null;
+            Spider = Sorcerer = King = null;
+            ReachedEmperor = false;
+            GroundMark.ClearAll();
+
+            var q = Game.Quest;
+            if (q.Step <= QuestStep.Drake) SpawnBoss();
+            switch (q.Step)
+            {
+                case QuestStep.DrawSword: SwordInStone.Create(Stage, Ground(ShrineCenter.x, ShrineCenter.z)); break;
+                case QuestStep.Ogre: Ogre = SpawnMidBoss(EnemyKind.Ogre, Ground(ForestCenter.x + 4f, ForestCenter.z + 1f), -90f); break;
+                case QuestStep.Golem: Golem = SpawnMidBoss(EnemyKind.Golem, Ground(RuinsCenter.x - 4f, RuinsCenter.z), 90f); break;
+                case QuestStep.Crystal: SpawnCrystalPickup(); break;
+                case QuestStep.Spider: Spider = SpawnKeeper(EnemyKind.SpiderQueen, MoonCenter + new Vector3(4f, 0f, 2f), MoonCenter); break;
+                case QuestStep.Sorcerer: Sorcerer = SpawnKeeper(EnemyKind.Sorcerer, SunCenter + new Vector3(-4f, 0f, 3f), SunCenter); break;
+                case QuestStep.King: NightGate.Create(Stage, Ground(GatePos.x, GatePos.z)); break;
+                case QuestStep.Done: PlaceVillageCrystal(); break;
+            }
+            NightComing = false;
+            night = q.Night ? 1f : 0f; // 暗転しているので、空は すぐに切りかえる
+            gloom = 0f;
+        }
+
+        /// <summary>みんなに もういちど 話しかけられるようにする。</summary>
+        public void ForgetTalks()
+        {
+            foreach (var n in actorsRoot.GetComponentsInChildren<NPC>(true)) n.Forget();
+        }
+
+        /// <summary>章の はじめに 話してくれた人には、「…」を出さない。</summary>
+        public void MarkHeard(string name)
+        {
+            foreach (var n in villagers)
+                if (n.DisplayName == name) n.MarkHeard();
         }
 
         void BuildLighting()
@@ -582,7 +624,16 @@ namespace StarwindVR
             chest.PromptText = "あける";
             chest.PromptHeight = 1.3f;
             chest.Range = 2.2f;
-            if ((Game.Manager.ChestMask & (1 << id)) != 0) chest.SetOpenedSilently();
+            chest.Restore(Game.Manager.ChestMask);
+            chests.Add(chest);
+        }
+
+        readonly List<TreasureChest> chests = new List<TreasureChest>();
+
+        /// <summary>はじめから：たからばこを ぜんぶ しめる。</summary>
+        public void RestoreChests()
+        {
+            foreach (var c in chests) c.Restore(Game.Manager.ChestMask);
         }
 
         void BuildSpawners()
@@ -620,7 +671,7 @@ namespace StarwindVR
         Enemy SpawnMidBoss(EnemyKind kind, Vector3 pos, float yaw)
         {
             var e = Enemy.Spawn(kind, pos, null);
-            e.transform.SetParent(actorsRoot, true);
+            e.transform.SetParent(Stage, true);
             e.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             return e;
         }
@@ -635,7 +686,7 @@ namespace StarwindVR
                 FinalAtmosphere();
                 return;
             }
-            night = Mathf.MoveTowards(night, Game.Quest.Night ? 1f : 0f, dt * 0.2f);
+            night = Mathf.MoveTowards(night, Game.Quest.Night || NightComing ? 1f : 0f, dt * 0.2f);
             float forest = Mathf.InverseLerp(40f, 72f, p.x);
             float ruins = Mathf.InverseLerp(40f, 70f, -p.x);
             float lair = 1f - Mathf.InverseLerp(LairRadius, LairRadius + 22f, LairDistance(p.x, p.z));
@@ -669,7 +720,7 @@ namespace StarwindVR
         void SpawnBoss()
         {
             Boss = (DrakeBoss)Enemy.Spawn(EnemyKind.EmberDrake, Ground(LairCenter.x, LairCenter.z + 6f), null);
-            Boss.transform.SetParent(actorsRoot, true);
+            Boss.transform.SetParent(Stage, true);
             Boss.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             Boss.SetArena(LairCenter, LairRadius);
         }
@@ -678,7 +729,7 @@ namespace StarwindVR
         {
             Vector3 altarTop = Ground(LairCenter.x, LairCenter.z + 13f) + Vector3.up * 2.4f;
             var go = ModelFactory.StarCrystal();
-            go.transform.SetParent(actorsRoot, false);
+            go.transform.SetParent(Stage, false);
             go.transform.position = altarTop;
             var p = go.AddComponent<CrystalPickup>();
             p.PromptText = "クリスタルを とる";
@@ -686,10 +737,10 @@ namespace StarwindVR
             p.Range = 3.2f;
         }
 
-        public void PlaceVillageCrystal()
+        void PlaceVillageCrystal()
         {
             var go = ModelFactory.StarCrystal();
-            go.transform.SetParent(actorsRoot, false);
+            go.transform.SetParent(Stage, false);
             go.transform.position = Ground(PedestalPos.x, PedestalPos.z) + Vector3.up * 1.7f;
             go.transform.localScale = Vector3.one * 1.3f;
         }

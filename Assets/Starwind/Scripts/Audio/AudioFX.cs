@@ -6,7 +6,7 @@ namespace StarwindVR
 {
     /// <summary>
     /// 効果音と BGM をすべてプログラムで合成する（音声ファイル不要）。
-    /// BGM はこのゲームのためのオリジナル曲（村・フィールド・ボス）。
+    /// BGM はこのゲームのためのオリジナル曲（村・フィールド・ボス・物語の本など）。
     /// </summary>
     public class AudioFX : MonoBehaviour
     {
@@ -65,10 +65,14 @@ namespace StarwindVR
             sfx["quest"] = Clip("quest", Notes("G5:0.5 D6:0.5 G6:1.5", 230f, 2, 0.3f));
             sfx["lute"] = Clip("lute", Notes("A4:0.5 E5:0.5 C5:0.5 A5:1 G5:0.5 E5:0.5 F5:0.5 D5:0.5 E5:1.5", 190f, 2, 0.32f));
             sfx["coin"] = Clip("coin", Notes("B5:0.25 E6:1", 400f, 3, 0.25f));
+            sfx["page"] = Clip("page", Mix(Noise(0.3f, 0.45f, 9f, 0.16f), Notes("G5:0.3 D6:0.5", 420f, 0, 0.2f)));
+            sfx["rumble"] = Clip("rumble", Mix(Noise(2.2f, 0.02f, 1.2f, 1f), Sweep(2.2f, 55f, 38f, 0, 0.4f, 1f)));
 
             // --- ジングル ---
             sfx["levelup"] = Clip("levelup", Notes("C5:0.5 E5:0.5 G5:0.5 C6:0.5 R:0.25 A5:0.5 B5:0.5 C6:1.5", 170f, 3, 0.25f));
             sfx["fanfare"] = Clip("fanfare", Notes("G4:0.5 C5:0.5 E5:0.5 G5:1 E5:0.5 G5:2 F5:0.5 A5:0.5 C6:2.5", 130f, 3, 0.25f));
+            sfx["chapter"] = Clip("chapter", Notes("G4:1 D5:1 G5:1 A5:1 B5:1 D6:1 A5:1 G5:4", 150f, 0, 0.32f));
+            sfx["clear"] = Clip("clear", Notes("C5:0.5 C5:0.25 C5:0.25 F5:1 A5:0.5 G5:0.5 F5:0.5 G5:0.5 A5:0.5 C6:0.5 A5:0.5 C6:3", 150f, 3, 0.25f));
             sfx["inn"] = Clip("inn", Notes("C5:1 E5:1 G5:1 E5:1 F5:1 D5:1 C5:2", 110f, 2, 0.35f));
             sfx["encounter"] = Clip("encounter", Notes("A4:0.25 C5:0.25 E5:0.25 A5:0.75", 260f, 1, 0.2f));
             sfx["chest"] = Clip("chest", Notes("E5:0.25 G5:0.25 C6:0.75", 280f, 3, 0.25f));
@@ -92,6 +96,10 @@ namespace StarwindVR
                 "D5:2 A4:1 F4:1 G4:3 R:1 Bb4:2 A4:1 G4:1 A4:3 R:1 " +
                 "D5:2 E5:1 F5:1 E5:2 C5:2 Bb4:1 A4:1 G4:1 E4:1 D4:3 R:1",
                 "Dm:4 Gm:4 Bb:4 A:4 Dm:4 C:4 Gm:4 Dm:4", 2, 0.2f, false));
+            music["story"] = Clip("bgm_story", Song(84f,
+                "B4:1 D5:1 G5:1 F#5:1 E5:2 D5:2 C5:1 E5:1 A5:1 G5:1 F#5:2 D5:2 " +
+                "B4:1 D5:1 G5:1 B5:1 A5:2 E5:2 C5:1 B4:1 A4:1 F#5:1 G5:3 R:1",
+                "G:4 Em:4 Am:4 D:4 G:4 C:4 D:4 G:4", 0, 0.2f, false)); // 物語の本
             music["final"] = Clip("bgm_final", Song(172f,
                 "E5:1 B4:0.5 E5:0.5 G5:1 F#5:0.5 E5:0.5 D5:1 E5:0.5 D5:0.5 C5:1 B4:1 " +
                 "A4:0.5 B4:0.5 C5:1 E5:1 A5:1 G5:1 F#5:1 D#5:1 F#5:1 " +
