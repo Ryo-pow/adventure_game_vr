@@ -301,7 +301,8 @@ namespace StarwindVR
             Pair(C("5C3F70"), 0.36f, 0.16f, 0.66f, 0.3f, 0.4f, -0.02f);
             Oval(C("5C3F70"), 0f, 0.06f, 0.46f, 0.42f);
             Oval(C("6F4E86"), 0f, -0.1f, 0.38f, 0.25f);
-            Poly(C("EADFC2"), -0.1f, 0.43f, 0.1f, 0.43f, 0.02f, 0.76f);
+            Bars(C("EADFC2"), 0.2f, 0.36f, 0.4f, 0.56f, 0.15f, 0.1f);
+            Bars(C("EADFC2"), 0.4f, 0.56f, 0.37f, 0.8f, 0.1f, 0.01f);
             // 目
             Oval(C("FFF7DE"), 0f, 0.15f, 0.22f, 0.19f);
             Oval(C("F2B632"), 0f, 0.13f, 0.12f, 0.13f);
@@ -336,13 +337,13 @@ namespace StarwindVR
             Poly(stone, -0.27f, 0.12f, 0.27f, 0.12f, 0.24f, 0.56f, -0.22f, 0.58f);
             Poly(light, -0.27f, 0.12f, 0.02f, 0.12f, 0.03f, 0.57f, -0.22f, 0.58f);
             Poly(dark, -0.29f, 0.36f, 0.29f, 0.36f, 0.27f, 0.46f, -0.27f, 0.47f);
-            Pair(C("7BF0FF"), 0.06f, 0.37f, 0.19f, 0.37f, 0.17f, 0.45f, 0.08f, 0.44f);
+            Pair(C("FFD24A"), 0.06f, 0.37f, 0.19f, 0.37f, 0.17f, 0.45f, 0.08f, 0.44f);
             Poly(moss, -0.68f, 0.18f, -0.36f, 0.25f, -0.4f, 0.13f, -0.62f, 0.08f);
             Poly(moss, 0.05f, 0.57f, 0.24f, 0.56f, 0.25f, 0.47f, 0.16f, 0.51f);
             // むねの 岩のオーブ
             Oval(C("FFE2A6", 0.6f), 0f, -0.18f, 0.24f, 0.24f);
             Oval(C("FF9A35"), 0f, -0.18f, 0.15f, 0.15f);
-            Oval(C("FFD79A"), -0.04f, -0.13f, 0.05f, 0.05f);
+            Star(C("FFE98A"), 0f, -0.18f, 0.19f, 0.32f);
         }
 
         static void Dragon()

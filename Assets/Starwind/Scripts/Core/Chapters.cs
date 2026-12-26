@@ -22,7 +22,7 @@ namespace StarwindVR
             : this(q => text, hint, done, q => goals) { }
     }
 
-    /// <summary>物語の 1 つの章。「1 つの場所・1 人の案内役・1 体のボス」で できている。</summary>
+    /// <summary>物語の 1 つの章。「1 つの場所・1 人の案内役・1 体のボス（第3章から）」で できている。</summary>
     public class Chapter
     {
         public int number;       // 1 からの番号
